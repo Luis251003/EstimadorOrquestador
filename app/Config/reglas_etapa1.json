@@ -1,0 +1,15 @@
+{
+  "version": "2.3",
+  "tamanos": {
+    "Simple": {"Simple": 1, "Promedio": 2, "Completo": 3},
+    "Promedio": {"Simple": 2, "Promedio": 4, "Completo": 6},
+    "Completo": {"Simple": 4, "Promedio": 7, "Completo": 10}
+  },
+  "productividad_uniforme": 0.115,
+  "usabilidad": {
+    "1": "Frecuencia baja",
+    "2": "Frecuencia media",
+    "3": "Frecuencia alta"
+  },
+  "multiplicar_usabilidad": true
+}

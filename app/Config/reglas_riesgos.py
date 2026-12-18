@@ -1,0 +1,25 @@
+"""Catálogo F6 de la aplicación y criterios independientes de identificación."""
+
+CATALOGO_RIESGOS = (
+    ("retraso-terceros", "Retraso de terceros", "compromiso o plazo externo incierto; coordinación extraordinaria o replanificación"),
+    ("accesos-vpn", "Accesos VPN / conexión remota", "habilitación, permisos o caducidad de acceso requeridos para trabajar"),
+    ("errores-existentes", "Errores en el sistema existente", "defecto conocido o regresión plausible del legado que exige diagnóstico aparte"),
+    ("continuidad", "Continuidad empresarial", "operación crítica, puntos únicos de fallo, recuperación o continuidad sin cubrir"),
+    ("cambio-go-live", "Cambio en la programación de Go Live", "ventana de pase incierta que puede exigir ensayos o replanificación"),
+    ("enlace-comunicacion", "Fallo en el enlace de comunicación", "inestabilidad de la red o canal general con efecto y respaldo insuficiente"),
+    ("conflictos", "Manejo y resolución de conflictos", "desacuerdo acreditado sobre decisiones, alcance o responsables"),
+    ("corrupcion-datos", "Corrupción de datos", "pérdida o inconsistencia durante cargas, cambios o recuperación"),
+    ("revision-y-cierre", "Retraso en la revisión y cierre de sesión", "demora en la revisión o cierre requerido con retrabajo o escalamiento"),
+    ("dependencia-externa", "Dependencia externa", "interfaz, insumo o aprobación fuera del control del equipo con contingencia concreta"),
+    ("correo", "Fallo en el servicio de correo electrónico", "notificaciones críticas sobre un correo con indisponibilidad o límites acreditados"),
+    ("cobertura", "Cobertura de funcionalidad", "interfaz o funcionalidad faltante que impide validar escenarios necesarios"),
+    ("transferencia", "Transferencia de conocimientos incompleta", "traspaso con brechas de documentación, responsables o conocimiento operativo"),
+    ("sme", "No disponibilidad de SME", "ausencia, indisponibilidad o cuello de botella acreditado de un experto necesario"),
+    ("enlace-servidores", "Fallo en el enlace a servidores", "rutas o conexiones a hosts concretos con fallos o dependencias sin respaldo"),
+    ("plan-cliente", "Cambio repentino en el plan del cliente para los recursos asignados", "cambio o incertidumbre del cliente en una asignación comprometida"),
+    ("proceso-empresarial", "Comprensión del proceso empresarial", "reglas ambiguas, conocimiento insuficiente o discrepancias sobre el proceso"),
+    ("hardware-software", "HW / SW no disponible", "licencias, capacidad o componentes necesarios sin disponibilidad confirmada"),
+    ("ambientes", "Ambientes no homologados", "diferencias concretas de versión, configuración o datos entre entornos"),
+    ("otro-reasignacion", "Otro: Reasignación de recursos por otros proyectos regulatorios/críticos", "competencia acreditada por recursos con iniciativas prioritarias"),
+    ("otro-entrada", "Otro: entrada del usuario", "riesgo explícito de baja participación o validación de usuarios necesaria"),
+)

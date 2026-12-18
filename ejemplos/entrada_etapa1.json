@@ -1,0 +1,18 @@
+{
+  "Nombre del proyecto": "Sistema de citas médicas",
+  "Descripción": "Sistema web para que pacientes reserven y cancelen citas y recepción administre la agenda de la clínica.",
+  "Problema o necesidad que busca resolver": "Las reservas se registran por teléfono y se generan cruces de horarios y tiempos de espera.",
+  "Objetivo principal": "Reducir en 40 % el tiempo de registro de citas durante los primeros tres meses de operación.",
+  "Alcance del proyecto (¿qué se desarrollará?)": "Registro e inicio de sesión, consulta de disponibilidad, reserva y cancelación de citas, administración de médicos, especialidades y horarios.",
+  "Límites o exclusiones (¿qué no incluirá?)": "No incluye aplicación móvil nativa, pagos en línea, historia clínica, migración de datos ni integraciones externas.",
+  "Entregables principales": "Portal web de pacientes, módulo de recepción, panel administrativo y manual de usuario.",
+  "Requerimientos funcionales (¿qué hará el sistema?)": "El paciente podrá registrarse, iniciar sesión, consultar disponibilidad y reservar o cancelar sus propias citas. Recepción podrá registrar citas y consultar la agenda diaria. El administrador gestionará médicos, especialidades y horarios. Se impedirá reservar dos citas para el mismo médico y horario.",
+  "Requerimientos no funcionales (¿cómo debe funcionar?)": "Proteger los datos personales, restringir el acceso por rol y responder a consultas habituales en menos de 3 segundos con 100 usuarios concurrentes.",
+  "Lenguajes de programación": "C#",
+  "Frameworks y librerías": "ASP.NET Core y Entity Framework Core",
+  "Base de datos": "SQL Server",
+  "Herramientas adicionales": "Git y Visual Studio",
+  "Integraciones con otros sistemas": "Ninguna",
+  "Restricciones o riesgos conocidos": "Debe funcionar en navegadores web y cada rol accederá únicamente a las funciones autorizadas.",
+  "Observaciones": "La consulta de disponibilidad, las reservas y la agenda se utilizan diariamente con frecuencia alta. La gestión de médicos y especialidades tiene frecuencia baja. La actualización de horarios tiene frecuencia media."
+}
