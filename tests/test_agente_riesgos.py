@@ -4,159 +4,83 @@ from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import ReadTimeout
 from pydantic import ValidationError
+from httpx import ReadTimeout
 
-from app.Agents.agente_riesgos import EntradaRiesgos, EvaluacionRiesgos, _contexto, consolidar
+from app.Agents.agente_riesgos import _Candidato, _contexto, consolidar
+from app.Schemas.esquema_factores_entrada import FactoresRequestDTO
+from app.Schemas.esquema_riesgos import EvaluacionRiesgoIA
 from app.Services.cliente_ollama import LimiteRespuestaOllama
 from app.Services.consideraciones_documento import leer_consideraciones
 from app.api_factores import router
 
 
 ENTRADA = {
-    "analisis": {"riesgos": ["La API del proveedor podría retrasarse"], "exclusiones": ["No se requiere VPN"]},
-    "requerimientos": [{"codigo": "REQ-001", "nombre": "Integrar pagos"}],
-    "trabajoPrevio": [{"id": "F4:uat", "nombre": "Certificar el flujo"}],
-    "esfuerzoPrevio": 1049.1,
+    "proyecto": {
+        "nombre": "Portal de clientes",
+        "descripcion": "Portal web para clientes con pagos en línea.",
+        "objetivo": "Centralizar la consulta y pago de servicios.",
+        "alcance": "Web responsiva e integración con pasarela de pagos.",
+        "exclusiones": ["No se requiere VPN"],
+        "restricciones": ["Solo cuentas activas."],
+        "riesgos": ["La API del proveedor podría retrasarse"],
+        "requisitosNoFuncionales": ["Latencia menor a 2 segundos."],
+        "lenguaje": "Python",
+        "frameworks": ["FastAPI"],
+        "basesDatos": ["PostgreSQL"],
+        "herramientas": ["OpenAPI"],
+        "integraciones": ["Pasarela Externa"],
+        "necesidades": [
+            {
+                "id": "NEC-001",
+                "nombre": "Integrar pagos",
+                "detalle": "Conectar con pasarela externa",
+                "criterios": ["Responder en menos de 2 segundos"],
+                "aplicaciones": ["Pasarela Externa"],
+            }
+        ],
+    },
+    "requerimientos": [
+        {
+            "codigo": "REQ-001",
+            "nombre": "Integrar pagos",
+            "descripcion": "Conectar servicio con API externa de pagos.",
+            "complejidadCodigo": "promedio",
+            "complejidadRequerimiento": "complejo",
+            "usabilidad": 2,
+            "lenguaje": "Python",
+            "necesidadId": "NEC-001",
+            "plataforma": "API",
+            "esfuerzo": 52.2,
+        }
+    ],
+    "resumen": {
+        "totalRequerimientos": 1,
+        "horasDesarrolloTotal": 52.2,
+    },
 }
 
 
-def actividad(clave, disciplina, horas, cantidad=1, **otros):
-    return {"clave": clave, "nombre": clave, "disciplina": disciplina, "cantidad": cantidad,
-            "unidad": "sesión", "horasPorUnidad": horas, "fundamento": "Duración estimada de una sesión de trabajo.", **otros}
-
-
-def riesgo(clave, actividades=(), **otros):
-    return {"clave": clave, "causa": "Demora del proveedor.", "efecto": "Puede bloquear la integración.",
-            "evidencia": {"fuente": "A-riesgos-1", "cita": "API del proveedor"}, "componentes": ["REQ-001"],
-            "probabilidad": 3, "impacto": 4, "justificacion": "Contingencia del flujo de pagos.",
-            "actividades": list(actividades), "previas": [], **otros}
-
-
-def calcular(riesgos, no_aplica=(), entrada=ENTRADA):
-    datos = EntradaRiesgos.model_validate(entrada)
-    propuesta = EvaluacionRiesgos.model_validate({"riesgos": riesgos, "noAplica": list(no_aplica)})
-    return consolidar(datos, propuesta, _contexto(datos))
+def eval_ia(
+    id_riesgo,
+    *,
+    estado="con_esfuerzo",
+    fuente="A-riesgos-1",
+    cita="API del proveedor",
+    horas=None,
+    justificacion="Contingencia por dependencia de proveedor externo.",
+):
+    return EvaluacionRiesgoIA.model_validate({
+        "id": id_riesgo,
+        "estado": estado,
+        "fuente": fuente,
+        "cita": cita,
+        "horas": horas,
+        "justificacion": justificacion,
+    })
 
 
 class AgenteRiesgosTest(unittest.TestCase):
-    def test_tabla_documentada_preserva_mitigacion_y_horas_estimables_con_datos_pendientes(self):
-        pagina = {"contenido": "\n".join([
-            "| ID | Descripción del Riesgo | Nivel / Impacto | Plan de Mitigación |",
-            "| --- | --- | --- | --- |",
-            "| R-1 | Demora de la API | Alto | Ejecutar pruebas de caché ante interrupciones. |",
-            "| R-2 | Flujo sin certificar | Medio | Certificar el flujo. |",
-        ])}
-        extraidos = leer_consideraciones([pagina])
-        datos = {**ENTRADA, "analisis": extraidos}
-        solicitudes = []
-
-        def responder(_cliente, solicitud, *_args, **_kwargs):
-            entrada = json.loads(solicitud["messages"][1]["content"])
-            if "catalogo" in entrada:
-                return self.seleccion(solicitud, [])
-            solicitudes.append(entrada)
-            if len(entrada["riesgos"]) == 2:
-                return json.dumps({
-                    "A-riesgos-1": {"actividades": [], "justificacion": "Error de formato."},
-                    "A-riesgos-2": {"previas": ["F4:uat"], "justificacion": "Certificación ya prevista."},
-                })
-            actividades = [
-                {"nombre": "Validar caché", "disciplina": "calidad", "horas": 2, "fundamento": "Una prueba controlada."},
-                {"nombre": "Activar caché", "disciplina": "ito", "horas": 1, "fundamento": "Un entorno de prueba."},
-            ]
-            return json.dumps({"A-riesgos-1": {"actividades": actividades,
-                                             "justificacion": "Prueba de contingencia ante demoras.",
-                                             "faltante": "Confirmar fecha de la prueba."}})
-
-        resultado = self.llamar_api(responder, entrada=datos)
-        self.assertEqual(len(solicitudes), 2)
-        self.assertEqual(list(solicitudes[0]["riesgos"]), ["A-riesgos-1", "A-riesgos-2"])
-        self.assertEqual(list(solicitudes[1]["riesgos"]), ["A-riesgos-1"])
-        self.assertIn("Ejecutar pruebas de caché", solicitudes[0]["riesgos"]["A-riesgos-1"]["mitigacion"])
-        fila = resultado["riesgos"][0]
-        self.assertEqual(fila["impacto"], "Alto")
-        self.assertEqual(fila["estado"], "con_esfuerzo")
-        self.assertEqual(fila["horas"], {"gestion": 0, "desarrollo": 0, "calidad": 2, "ito": 1})
-        self.assertEqual(fila["horasTotales"], 3)
-        self.assertEqual(resultado["totales"]["esfuerzoAcumulado"], 1052.1)
-        self.assertIn("Dato por confirmar", fila["comentarios"])
-        self.assertEqual(resultado["riesgos"][1]["estado"], "sin_esfuerzo")
-
-    def test_catalogo_completo_pendiente_y_exclusion_no_se_muestran(self):
-        salida = calcular([], [{"clave": "accesos-vpn", "evidencia": {"fuente": "A-exclusiones-1", "cita": "No se requiere VPN"}}])
-        self.assertEqual(salida.riesgos, [])
-        self.assertEqual(len(salida.evaluacionCatalogo), 21)
-        self.assertEqual(salida.evaluacionCatalogo["accesos-vpn"], "no_aplica")
-        self.assertEqual(salida.evaluacionCatalogo["sme"], "pendiente_evaluacion")
-        self.assertEqual(salida.totales.esfuerzoAcumulado, 1049.1)
-
-    def test_horas_directas_por_disciplina_y_total_acumulado(self):
-        salida = calcular([riesgo("dependencia-externa", [
-            actividad("escalar", "gestion", 1, 2), actividad("simular", "desarrollo", 6),
-            actividad("validar", "calidad", 2),
-        ])])
-        self.assertEqual(salida.riesgos[0].horas, {"gestion": 2, "desarrollo": 6, "calidad": 2, "ito": 0})
-        self.assertEqual(salida.riesgos[0].horasTotales, 10)
-        self.assertEqual(salida.totales.esfuerzoAcumulado, 1059.1)
-
-    def test_reconcilia_las_22_h_de_desarrollo_del_excel_sin_usarlas_como_base(self):
-        casos = [("errores-existentes", 8), ("conflictos", 2), ("dependencia-externa", 10), ("transferencia", 2)]
-        salida = calcular([riesgo(clave, [actividad(clave, "desarrollo", horas)]) for clave, horas in casos])
-        self.assertEqual(salida.totales.disciplinas, {"gestion": 0, "desarrollo": 22, "calidad": 0, "ito": 0})
-        self.assertEqual(salida.totales.conEsfuerzo, 4)
-
-    def test_separa_cero_real_de_pendiente_y_conserva_riesgo_adicional(self):
-        salida = calcular([
-            riesgo("dependencia-externa", previas=["F4:uat"]),
-            riesgo("adicional", nombre="Cargos repetidos", faltante="Confirmar volumen de reintentos."),
-        ])
-        cubierto, pendiente = salida.riesgos
-        self.assertEqual(cubierto.horasTotales, 0)
-        self.assertIsNone(pendiente.horasTotales)
-        self.assertTrue(pendiente.id.startswith("f6-adicional-"))
-        self.assertIn("Confirmar volumen", pendiente.comentarios)
-        self.assertTrue(pendiente.requiereRevision)
-        self.assertEqual((salida.totales.identificados, salida.totales.sinEsfuerzo, salida.totales.pendientes), (2, 1, 1))
-        self.assertEqual(salida.totales.esfuerzoAcumulado, 1049.1)
-
-    def test_no_duplica_trabajo_previo_ni_contingencias_compartidas(self):
-        previa = actividad("verificar", "calidad", 7, nombre="Certificar el flujo")
-        compartida = actividad("preparar-espejo", "ito", 2.1)
-        salida = calcular([
-            riesgo("dependencia-externa", [previa, compartida]),
-            riesgo("enlace-servidores", [{**compartida, "nombre": "Configurar entorno alterno"}]),
-            riesgo("cobertura", [actividad("acompanar", "calidad", 3, cubiertaPor="F4:uat")]),
-        ])
-        self.assertEqual([fila.horasTotales for fila in salida.riesgos], [2.1, 0, 0])
-        self.assertEqual(salida.riesgos[0].actividades[0].referencia, "F4:uat")
-        self.assertEqual(salida.riesgos[1].actividades[0].referencia, "dependencia-externa")
-        self.assertEqual(salida.totales.esfuerzoRiesgos, 2.1)
-
-    def test_horas_invalidas_y_evidencia_no_verificable(self):
-        for horas in (-1, float("inf"), "2", 0, 0.25):
-            with self.subTest(horas=horas), self.assertRaises(ValidationError):
-                calcular([riesgo("dependencia-externa", [actividad("trabajo", "gestion", horas)])])
-        with self.assertRaisesRegex(ValueError, "cita"):
-            calcular([riesgo("dependencia-externa", evidencia={"fuente": "A-riesgos-1", "cita": "cita inventada"})])
-
-    def test_api_exige_estructura_y_disponibiliza_resultado_en_formato_de_la_pestana(self):
-        propuesta = riesgo("dependencia-externa", [actividad("ajustar", "desarrollo", 6)])
-        solicitudes = []
-        def responder(_cliente, solicitud, *_args, **_kwargs):
-            solicitudes.append(solicitud)
-            if len(solicitudes) == 1:
-                return self.seleccion(solicitud, ["dependencia-externa"])
-            return json.dumps({"riesgos": [propuesta]})
-        datos = self.llamar_api(responder)
-        fila = datos["riesgos"][0]
-        self.assertTrue(fila["esIA"])
-        self.assertEqual(fila["nombre"], "Dependencia externa")
-        self.assertEqual(fila["actividades"][0]["horas"], 6)
-        self.assertIn("F4:uat", solicitudes[1]["messages"][1]["content"])
-        self.assertEqual(len(datos["evaluacionCatalogo"]), 21)
-        self.assertEqual(len(solicitudes), 2)
-
     def seleccion(self, solicitud, candidatos):
         claves = solicitud["format"]["required"]
         valores = {clave: "A-riesgos-1" if clave in candidatos else None for clave in claves}
@@ -174,37 +98,157 @@ class AgenteRiesgosTest(unittest.TestCase):
             self.assertEqual(respuesta.status_code, 200, respuesta.text)
             return respuesta.json()
 
-    def test_api_conserva_todos_los_hallazgos_y_no_inventa_horas(self):
-        propuestas = {
-            "dependencia-externa": riesgo("dependencia-externa", [actividad("simular", "Desarrollo", "6,0", cantidad="1")],
-                evidencia={"fuente": "referencia mal copiada", "cita": "API del proveedor"}, componentes=["req-001", "REQ-999"]),
-            "retraso-terceros": riesgo("retraso-terceros", [actividad("coordinar", "gestion", -2)]),
-            "conflictos": riesgo("conflictos", justificacion="La integración no requiere un conector nuevo."),
-            "correo": riesgo("correo", evidencia={"fuente": "A-riesgos-1", "cita": "correo inexistente"}),
-        }
-        intentos = []
+    def test_contexto_lee_necesidades_requerimientos_y_resumen(self):
+        datos = FactoresRequestDTO.model_validate(ENTRADA)
+        ctx = _contexto(datos)
+        self.assertIn("CU-1", ctx["fuentes"])
+        self.assertIn("Responder en menos de 2 segundos", ctx["fuentes"]["CU-1"])
+        self.assertIn("Pasarela Externa", ctx["fuentes"]["CU-1"])
+        self.assertIn("REQ-001", ctx["fuentes"])
+        self.assertIn("esfuerzo 52.2 h", ctx["fuentes"]["REQ-001"])
+        self.assertEqual(ctx["resumen"], {"totalRequerimientos": 1, "horasDesarrolloTotal": 52.2})
+
+    def test_salida_exacta_riesgo_response_dto_en_dos_llamadas(self):
+        llamadas = []
+
+        def responder(_cliente, solicitud, *_args, **_kwargs):
+            llamadas.append(solicitud)
+            datos = json.loads(solicitud["messages"][1]["content"])
+            if "catalogo" in datos:
+                return self.seleccion(solicitud, ["dependencia-externa"])
+            self.assertNotIn("trabajoPrevio", datos)
+            self.assertEqual(datos["resumen"], {"totalRequerimientos": 1, "horasDesarrolloTotal": 52.2})
+            return json.dumps({
+                "riesgos": [{
+                    "id": "dependencia-externa",
+                    "estado": "con_esfuerzo",
+                    "fuente": "A-riesgos-1",
+                    "cita": "API del proveedor",
+                    "horas": {"gestion": 0, "desarrollo": 10, "calidad": 0, "ito": 0},
+                    "justificacion": "Contingencia por dependencia de APIs externas. Se reservan 10 h en Desarrollo.",
+                }]
+            })
+
+        salida = self.llamar_api(responder)
+        self.assertEqual(len(llamadas), 2)
+        self.assertEqual(set(salida), {"riesgos"})
+        self.assertEqual(len(salida["riesgos"]), 1)
+
+        fila = salida["riesgos"][0]
+        self.assertEqual(set(fila), {"nombre", "horas", "justificacion"})
+        self.assertEqual(fila["nombre"], "Dependencia externa")
+        self.assertEqual(fila["horas"], {"gestion": 0.0, "desarrollo": 10.0, "calidad": 0.0, "ito": 0.0})
+        self.assertIn("10 h en Desarrollo", fila["justificacion"])
+
+    def test_estima_cuatro_riesgos_en_un_lote_y_redondea_a_un_decimal(self):
+        candidatos = ["errores-existentes", "conflictos", "dependencia-externa", "transferencia"]
+        llamadas_estimacion = []
+
         def responder(_cliente, solicitud, *_args, **_kwargs):
             datos = json.loads(solicitud["messages"][1]["content"])
             if "catalogo" in datos:
-                return self.seleccion(solicitud, propuestas)
-            intentos.append(datos["clave"])
-            return json.dumps({"riesgos": [propuestas[datos["clave"]]]})
-        datos = self.llamar_api(responder)
-        filas = {fila["id"]: fila for fila in datos["riesgos"]}
-        self.assertEqual(set(filas), set(propuestas))
-        self.assertEqual(filas["dependencia-externa"]["horas"]["desarrollo"], 6)
-        self.assertEqual(filas["dependencia-externa"]["componentes"], ["REQ-001"])
-        self.assertEqual(filas["dependencia-externa"]["evidencia"]["fuente"], "A-riesgos-1")
-        for clave in ("retraso-terceros", "conflictos", "correo"):
-            self.assertEqual(filas[clave]["estado"], "pendiente_estimacion")
-            self.assertIsNone(filas[clave]["horasTotales"])
-        self.assertTrue(datos["avisos"])
-        self.assertEqual(datos["totales"]["esfuerzoAcumulado"], 1055.1)
-        self.assertEqual(intentos.count("correo"), 2)
-        self.assertEqual(len(intentos), 5)
+                return self.seleccion(solicitud, candidatos)
+            llamadas_estimacion.append(datos["riesgos_a_evaluar"])
+            horas_por_id = {
+                "errores-existentes": {"gestion": 0, "desarrollo": 8.0, "calidad": 0, "ito": 0},
+                "conflictos": {"gestion": 2.0, "desarrollo": 0, "calidad": 0, "ito": 0},
+                "dependencia-externa": {"gestion": 0, "desarrollo": 10.25, "calidad": 0, "ito": 0},
+                "transferencia": {"gestion": 0, "desarrollo": 2.0, "calidad": 0, "ito": 0},
+            }
+            return json.dumps({
+                "riesgos": [
+                    {
+                        "id": item["id"],
+                        "estado": "con_esfuerzo",
+                        "fuente": "A-riesgos-1",
+                        "cita": "API del proveedor",
+                        "horas": horas_por_id[item["id"]],
+                        "justificacion": f"Contingencia para {item['nombre']}.",
+                    }
+                    for item in datos["riesgos_a_evaluar"]
+                ]
+            })
 
-    def test_api_divide_seleccion_truncada_y_recupera_solo_la_ficha_fallida(self):
-        lotes, fichas = [], []
+        salida = self.llamar_api(responder)
+        self.assertEqual(len(llamadas_estimacion), 1)
+        self.assertEqual(len(llamadas_estimacion[0]), 4)
+        dep = next(r for r in salida["riesgos"] if r["nombre"] == "Dependencia externa")
+        self.assertEqual(dep["horas"]["desarrollo"], 10.3)
+
+    def test_tabla_documentada_preserva_mitigacion_y_reintenta_fila_fallida(self):
+        pagina = {"contenido": "\n".join([
+            "| ID | Descripción del Riesgo | Nivel / Impacto | Plan de Mitigación |",
+            "| --- | --- | --- | --- |",
+            "| R-1 | Demora de la API | Alto | Ejecutar pruebas de caché ante interrupciones. |",
+            "| R-2 | Flujo sin certificar | Medio | Realizar pruebas adicionales de validación. |",
+        ])}
+        extraidos = leer_consideraciones([pagina])
+        datos_entrada = {
+            **ENTRADA,
+            "proyecto": {**ENTRADA["proyecto"], "riesgos": extraidos["riesgos"]},
+        }
+        solicitudes_estimacion = []
+
+        def responder(_cliente, solicitud, *_args, **_kwargs):
+            datos = json.loads(solicitud["messages"][1]["content"])
+            if "catalogo" in datos:
+                return self.seleccion(solicitud, [])
+            solicitudes_estimacion.append(datos)
+            filas = datos["riesgos_a_evaluar"]
+            if len(filas) == 2:
+                return json.dumps({
+                    "riesgos": [
+                        {"id": filas[0]["id"], "estado": "invalido"},
+                        {
+                            "id": filas[1]["id"],
+                            "estado": "con_esfuerzo",
+                            "fuente": "A-riesgos-2",
+                            "cita": "Flujo sin certificar",
+                            "horas": {"gestion": 0, "desarrollo": 0, "calidad": 4.0, "ito": 0},
+                            "justificacion": "Pruebas adicionales de validación para reducir el riesgo.",
+                        },
+                    ]
+                })
+            return json.dumps({
+                "riesgos": [{
+                    "id": filas[0]["id"],
+                    "estado": "con_esfuerzo",
+                    "fuente": "A-riesgos-1",
+                    "cita": "Demora de la API",
+                    "horas": {"gestion": 0, "desarrollo": 0, "calidad": 2.0, "ito": 1.0},
+                    "justificacion": "Pruebas de caché ante interrupciones en Calidad (2 h) e ITO (1 h).",
+                }]
+            })
+
+        salida = self.llamar_api(responder, entrada=datos_entrada)
+        self.assertEqual(len(solicitudes_estimacion), 2)
+        self.assertIn("Ejecutar pruebas de caché", solicitudes_estimacion[0]["riesgos_a_evaluar"][0]["mitigacion"])
+        self.assertEqual(len(salida["riesgos"]), 2)
+        primero, segundo = salida["riesgos"]
+        self.assertEqual(primero["horas"], {"gestion": 0.0, "desarrollo": 0.0, "calidad": 2.0, "ito": 1.0})
+        self.assertEqual(segundo["horas"], {"gestion": 0.0, "desarrollo": 0.0, "calidad": 4.0, "ito": 0.0})
+
+    def test_no_aplica_solo_con_exclusion_explicita(self):
+        datos = FactoresRequestDTO.model_validate(ENTRADA)
+        ctx = _contexto(datos)
+        candidatos = [
+            _Candidato(id="accesos-vpn", clave="accesos-vpn", nombre="Accesos VPN / conexión remota", fuente="A-exclusiones-1"),
+            _Candidato(id="conflictos", clave="conflictos", nombre="Manejo y resolución de conflictos", fuente="A-riesgos-1"),
+        ]
+        evaluaciones = {
+            "accesos-vpn": eval_ia("accesos-vpn", estado="no_aplica", fuente="A-exclusiones-1", cita="No se requiere VPN"),
+            "conflictos": eval_ia("conflictos", estado="no_aplica", fuente="A-riesgos-1", cita="API del proveedor"),
+        }
+        salida = consolidar(candidatos, evaluaciones, ctx)
+        por_nombre = {r.nombre: r for r in salida.riesgos}
+        self.assertNotIn("Accesos VPN / conexión remota", por_nombre)
+        self.assertIn("Manejo y resolución de conflictos", por_nombre)
+        self.assertEqual(por_nombre["Manejo y resolución de conflictos"].horas.total, 0.0)
+        self.assertIn("exclusión explícita", por_nombre["Manejo y resolución de conflictos"].justificacion)
+
+    def test_divide_seleccion_truncada_y_tolera_timeout_conservando_otros_riesgos(self):
+        lotes = []
+
         def responder(_cliente, solicitud, *_args, **_kwargs):
             datos = json.loads(solicitud["messages"][1]["content"])
             if "catalogo" in datos:
@@ -212,27 +256,36 @@ class AgenteRiesgosTest(unittest.TestCase):
                 if len(lotes) == 1:
                     raise LimiteRespuestaOllama("Truncada")
                 return self.seleccion(solicitud, ["retraso-terceros", "dependencia-externa"])
-            clave = datos["clave"]
-            fichas.append(clave)
-            if clave == "dependencia-externa" and fichas.count(clave) == 1:
-                raise LimiteRespuestaOllama("Truncada")
-            return json.dumps({"riesgos": [riesgo(clave, faltante="Validar acceso al proveedor.")]})
-        datos = self.llamar_api(responder)
+            filas = datos["riesgos_a_evaluar"]
+            if len(filas) == 2:
+                raise ReadTimeout("Timeout en lote")
+            if filas[0]["id"] == "retraso-terceros":
+                raise ReadTimeout("Timeout individual")
+            return json.dumps({
+                "riesgos": [{
+                    "id": "dependencia-externa",
+                    "estado": "con_esfuerzo",
+                    "fuente": "A-riesgos-1",
+                    "cita": "API del proveedor",
+                    "horas": {"gestion": 0, "desarrollo": 6, "calidad": 0, "ito": 0},
+                    "justificacion": "Ajuste de integración ante retraso externo.",
+                }]
+            })
+
+        salida = self.llamar_api(responder)
         self.assertEqual(lotes[0], lotes[1] + lotes[2])
         self.assertEqual(len(lotes[0]), 21)
-        self.assertEqual(fichas, ["retraso-terceros", "dependencia-externa", "dependencia-externa"])
-        self.assertEqual(datos["totales"]["pendientes"], 2)
-        self.assertFalse(datos["avisos"])
+        self.assertEqual(len(salida["riesgos"]), 2)
+        por_nombre = {r["nombre"]: r for r in salida["riesgos"]}
+        self.assertEqual(por_nombre["Retraso de terceros"]["horas"], {"gestion": 0.0, "desarrollo": 0.0, "calidad": 0.0, "ito": 0.0})
+        self.assertIn("estimación manual", por_nombre["Retraso de terceros"]["justificacion"])
+        self.assertEqual(por_nombre["Dependencia externa"]["horas"], {"gestion": 0.0, "desarrollo": 6.0, "calidad": 0.0, "ito": 0.0})
 
-    def test_timeout_en_una_ficha_conserva_el_resultado_de_las_demas(self):
-        def responder(_cliente, solicitud, *_args, **_kwargs):
-            datos = json.loads(solicitud["messages"][1]["content"])
-            if "catalogo" in datos:
-                return self.seleccion(solicitud, ["retraso-terceros", "dependencia-externa"])
-            if datos["clave"] == "retraso-terceros":
-                raise ReadTimeout("Tiempo agotado")
-            return json.dumps({"riesgos": [riesgo("dependencia-externa", [actividad("simular", "desarrollo", 6)])]})
-        datos = self.llamar_api(responder)
-        self.assertEqual(datos["totales"]["pendientes"], 1)
-        self.assertEqual(datos["totales"]["esfuerzoRiesgos"], 6)
-        self.assertEqual(datos["totales"]["esfuerzoAcumulado"], 1055.1)
+    def test_valida_campos_extra_en_factores_request(self):
+        with self.assertRaises(ValidationError):
+            FactoresRequestDTO.model_validate({**ENTRADA, "campoInventado": 123})
+        with self.assertRaises(ValidationError):
+            FactoresRequestDTO.model_validate({
+                **ENTRADA,
+                "proyecto": {**ENTRADA["proyecto"], "extraProyecto": True},
+            })

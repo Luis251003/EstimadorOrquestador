@@ -205,7 +205,42 @@ class ContratoUnificadoApiTest(unittest.TestCase):
              "horasEtapas", "horasTotales", "justificacion", "evidencia", "cubiertoPor"},
         )
 
-        # 3e. /api/a2/riesgos (acepta el mismo payload con baseDesarrollo)
+        # 3e. /api/a2/riesgos (usa FactoresRequestDTO -> RiesgoResponseDTO)
+        payload_riesgos = {
+            "proyecto": {
+                "nombre": analisis["nombre"],
+                "descripcion": analisis["descripcion"],
+                "objetivo": analisis["objetivo"],
+                "alcance": analisis["alcance"],
+                "exclusiones": analisis["exclusiones"],
+                "restricciones": analisis["restricciones"],
+                "riesgos": analisis["riesgos"],
+                "requisitosNoFuncionales": analisis["requisitosNoFuncionales"],
+                "lenguaje": analisis["lenguaje"],
+                "frameworks": analisis["frameworks"],
+                "basesDatos": analisis["basesDatos"],
+                "herramientas": analisis["herramientas"],
+                "integraciones": analisis["integraciones"],
+                "necesidades": [
+                    {
+                        "id": n["id"],
+                        "nombre": n["nombre"],
+                        "detalle": n["detalle"],
+                        "criterios": n["criterios"],
+                        "aplicaciones": n["aplicaciones"],
+                    }
+                    for n in analisis["necesidades"]
+                ],
+            },
+            "requerimientos": [
+                {**req, "esfuerzo": 4 / 0.115} for req in requerimientos
+            ],
+            "resumen": {
+                "totalRequerimientos": len(requerimientos),
+                "horasDesarrolloTotal": 4 / 0.115,
+            },
+        }
+
         def responder_f6(_cliente, solicitud, *_args, **_kwargs):
             claves = solicitud["format"]["required"]
             valores = {clave: None for clave in claves}
@@ -216,6 +251,6 @@ class ContratoUnificadoApiTest(unittest.TestCase):
         with patch("app.Agents.agente_riesgos.obtener_cliente_ollama"), patch(
             "app.Agents.agente_riesgos.solicitar_json", side_effect=responder_f6,
         ):
-            rf6 = self.cliente.post("/api/a2/riesgos", json=payload_a2)
+            rf6 = self.cliente.post("/api/a2/riesgos", json=payload_riesgos)
         self.assertEqual(rf6.status_code, 200, rf6.text)
-        self.assertEqual(set(rf6.json()), {"riesgos", "evaluacionCatalogo", "totales", "avisos"})
+        self.assertEqual(set(rf6.json()), {"riesgos"})

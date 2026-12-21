@@ -11,8 +11,10 @@ from app.Config.configuracion import obtener_modelo_estimacion
 from app.Agents.agente_factores import EntradaFactores, Evaluaciones, RespuestaComunes, RespuestaFactores, calcular_comunes_provisionales, calcular_factores, generar
 from app.Agents.agente_testing import EntradaTesting, RespuestaTesting, generar_testing
 from app.Agents.agente_factores_estaticos import generar_factores_estaticos
-from app.Agents.agente_riesgos import EntradaRiesgos, RespuestaRiesgos, generar_riesgos
+from app.Agents.agente_riesgos import generar_riesgos
 from app.Schemas.esquema_factores_estaticos import EntradaF5, RespuestaF5
+from app.Schemas.esquema_factores_entrada import FactoresRequestDTO
+from app.Schemas.esquema_riesgos import RiesgoResponseDTO
 
 router = APIRouter(prefix="/api/a2", tags=["A2 - Factores"])
 log = logging.getLogger(__name__)
@@ -43,8 +45,8 @@ def proponer_estaticos_ito(entrada: EntradaF5):
     return _solicitar_propuesta(generar_factores_estaticos, entrada, "las horas de Estáticos e ITO")
 
 
-@router.post("/riesgos", response_model=RespuestaRiesgos)
-def proponer_riesgos(entrada: EntradaRiesgos):
+@router.post("/riesgos", response_model=RiesgoResponseDTO)
+def proponer_riesgos(entrada: FactoresRequestDTO):
     return _solicitar_propuesta(generar_riesgos, entrada, "la evaluación de riesgos")
 
 

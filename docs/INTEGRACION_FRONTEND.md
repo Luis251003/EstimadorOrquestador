@@ -194,17 +194,8 @@ del frontend existente. El contrato de estimaciones está descrito en `/openapi.
 
 ## Factores de riesgos F6
 
-`POST /api/a2/riesgos` recibe `analisis`, `requerimientos`, `trabajoPrevio` y `esfuerzoPrevio`.
-El frontend envía los resultados disponibles de la base y F1 a F5. Un consumidor de la API también
-puede suministrar extractos de documentos en `documentos`. El agente verifica cada cita contra la
-fuente que recibió y devuelve la evaluación de los 21 factores del catálogo. La lista `riesgos`
-contiene los hallazgos relevantes, incluidos los de cero horas y los pendientes de estimación.
-
-Python multiplica cantidad por horas por unidad y suma las actividades por disciplina. Una actividad
-previa o compartida conserva su referencia para revisión y contribuye una sola vez al esfuerzo total.
-La criticidad combina probabilidad e impacto para priorización. El subtotal de F6 suma únicamente
-horas estimadas y se agrega al acumulado previo. El frontend conserva el estado, las horas y los
-comentarios de cada riesgo en el borrador para su revisión y edición.
+`POST /api/a2/riesgos` recibe `FactoresRequestDTO` (`proyecto`, `requerimientos`, `resumen`) y devuelve `RiesgoResponseDTO` (`{ riesgos: [{ nombre, horas: { gestion, desarrollo, calidad, ito }, justificacion }] }`).
+El agente realiza triaje sobre el catálogo de 21 riesgos F6 + riesgos adicionales/documentados, estima en lotes de hasta 4 riesgos para reducir latencia, valida citas/exclusiones internamente y redondea las horas a 1 decimal para compatibilidad directa con `EstimadorAI`.
 
 ## Factores Estáticos e ITO (F5)
 
@@ -228,4 +219,4 @@ Todos los endpoints principales aceptan y devuelven claves en `camelCase` y erro
 | 3. Factores F1/F2 | `POST /api/a2/factores`, `/factores/provisionales`, `/factores/comunes/provisionales` | `{ baseDesarrollo, analisis, requerimientos, contextoAdicional? }` | `{ factores, totales }` |
 | 4. Testing F4 | `POST /api/a2/testing` | `{ baseDesarrollo, analisis, requerimientos, factores?, gestion?, estaticos?, suiteRegresion? }` | `{ actividades, baseDesarrollo, totalHoras, puntaje, nivel, criterios, rangoHoras, avisos }` |
 | 5. Estáticos e ITO F5 | `POST /api/a2/estaticos-ito` | `{ baseDesarrollo?, analisis, requerimientos, trabajoPrevio?, factores? }` | `{ factores, totales, modeloUsado }` |
-| 6. Riesgos F6 | `POST /api/a2/riesgos` | `{ baseDesarrollo?, analisis, requerimientos, trabajoPrevio?, documentos?, estimarSinPlan?, esfuerzoPrevio? }` | `{ riesgos, evaluacionCatalogo, totales, avisos }` |
+| 6. Riesgos F6 | `POST /api/a2/riesgos` | `FactoresRequestDTO` (`proyecto`, `requerimientos`, `resumen`) | `RiesgoResponseDTO` (`{ riesgos: [{ nombre, horas, justificacion }] }`) |
