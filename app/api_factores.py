@@ -1,5 +1,6 @@
 """Ruta de generación de factores del agente 2."""
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from httpx import RequestError, TimeoutException
@@ -8,29 +9,45 @@ from pydantic import ValidationError
 
 from app.Config.configuracion import obtener_modelo_estimacion
 
-from app.Agents.agente_factores import EntradaFactores, Evaluaciones, RespuestaComunes, RespuestaFactores, calcular_comunes_provisionales, calcular_factores, generar
+from app.Agents.agente_factores import EntradaFactores, Evaluaciones, calcular_factores, generar
 from app.Agents.agente_testing import EntradaTesting, RespuestaTesting, generar_testing
 from app.Agents.agente_factores_estaticos import generar_factores_estaticos
-from app.Agents.agente_riesgos import EntradaRiesgos, RespuestaRiesgos, generar_riesgos
+from app.Agents.agente_riesgos import generar_riesgos
+from app.Schemas.esquema_factores import ComunesResponseDTO, FactoresResponseDTO
 from app.Schemas.esquema_factores_estaticos import EntradaF5, RespuestaF5
+from app.Schemas.esquema_factores_entrada import FactoresRequestDTO
+from app.Schemas.esquema_riesgos import RiesgoResponseDTO
 
 router = APIRouter(prefix="/api/a2", tags=["A2 - Factores"])
 log = logging.getLogger(__name__)
 
 
-@router.post("/factores", response_model=RespuestaFactores)
-def proponer_factores(entrada: EntradaFactores):
-    return _solicitar_propuesta(generar, entrada, "los factores")
+@router.post("/factores", response_model=FactoresResponseDTO | ComunesResponseDTO)
+def proponer_factores(
+    entrada: EntradaFactores,
+    modo: Literal["evaluado", "provisional", "comunes_provisionales"] = "evaluado",
+):
+    solo_comunes = modo == "comunes_provisionales"
+    if modo == "evaluado":
+        resultado = _solicitar_propuesta(generar, entrada, "los factores")
+    else:
+        resultado = calcular_factores(
+            entrada, Evaluaciones(comunes=[], especificos=[]), "{}", solo_comunes=solo_comunes,
+        )
 
-
-@router.post("/factores/provisionales", response_model=RespuestaFactores)
-def proponer_factores_provisionales(entrada: EntradaFactores):
-    return calcular_factores(entrada, Evaluaciones(comunes=[], especificos=[]), "{}")
-
-
-@router.post("/factores/comunes/provisionales", response_model=RespuestaComunes)
-def proponer_comunes_provisionales(entrada: EntradaFactores):
-    return calcular_comunes_provisionales(entrada)
+    grupos = {"comunes": [], "especificos": []}
+    for factor in resultado.factores:
+        if factor.porcentajeBase is None:
+            continue
+        grupos[factor.grupo].append({
+            "nombre": factor.nombre,
+            "porcentaje": factor.porcentajeBase,
+            "reparto": {"desarrollo": factor.porcentajeDesarrollo, "calidad": factor.porcentajeCalidad},
+            "justificacion": " ".join(filter(None, (factor.comentario, factor.aviso))),
+        })
+    if solo_comunes:
+        return ComunesResponseDTO.model_validate({"comunes": grupos["comunes"]})
+    return FactoresResponseDTO.model_validate(grupos)
 
 
 @router.post("/testing", response_model=RespuestaTesting)
@@ -43,8 +60,8 @@ def proponer_estaticos_ito(entrada: EntradaF5):
     return _solicitar_propuesta(generar_factores_estaticos, entrada, "las horas de Estáticos e ITO")
 
 
-@router.post("/riesgos", response_model=RespuestaRiesgos)
-def proponer_riesgos(entrada: EntradaRiesgos):
+@router.post("/riesgos", response_model=RiesgoResponseDTO)
+def proponer_riesgos(entrada: FactoresRequestDTO):
     return _solicitar_propuesta(generar_riesgos, entrada, "la evaluación de riesgos")
 
 

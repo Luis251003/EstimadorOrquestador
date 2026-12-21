@@ -192,6 +192,48 @@ análisis guarda una instantánea de las reglas. La persistencia sigue en
 El exportador `scripts/exportar_contrato.py` sigue generando el contrato projects
 del frontend existente. El contrato de estimaciones está descrito en `/openapi.json`.
 
+## Factores comunes y específicos (F1/F2)
+
+`POST /api/a2/factores` devuelve `{ comunes, especificos }` en los modos
+`evaluado` (por defecto) y `provisional`. Con `modo=comunes_provisionales`
+devuelve `{ comunes }`. Los dos modos provisionales funcionan sin Ollama.
+
+```ts
+export interface RepartoDTO {
+  desarrollo: number;
+  calidad: number;
+}
+
+export interface EspecificoDTO {
+  nombre: string;
+  porcentaje: number;
+  reparto: RepartoDTO;
+  justificacion: string;
+}
+
+export type ComunDTO = EspecificoDTO;
+
+export interface EspecificoResponseDTO {
+  especificos: EspecificoDTO[];
+}
+
+export interface ComunesResponseDTO {
+  comunes: ComunDTO[];
+}
+
+export interface FactoresResponseDTO extends ComunesResponseDTO, EspecificoResponseDTO {}
+```
+
+Los nombres provienen del catálogo F1/F2. Un `porcentaje` de `3` equivale al
+3 % de `baseDesarrollo`. Los valores del reparto van de 0 a 100 y deben sumar
+100, con tolerancia de 0,01 puntos porcentuales. Para calcular horas de un
+equipo, multiplica `baseDesarrollo × porcentaje / 100 × repartoDelEquipo / 100`.
+
+Los específicos pendientes se omiten y los factores evaluados como fuera de
+alcance o ya cubiertos se devuelven con porcentaje 0. En modo provisional,
+`especificos` es una lista vacía. Testing acepta este objeto agrupado en el
+campo `factores`.
+
 ## Factores de riesgos F6
 
 `POST /api/a2/riesgos` recibe `analisis`, `requerimientos`, `trabajoPrevio` y `esfuerzoPrevio`.
@@ -225,7 +267,7 @@ Todos los endpoints principales aceptan y devuelven claves en `camelCase` y erro
 | 1. Extraer | `POST /api/a1/documentos/extraer` | `multipart/form-data` (`archivo`) | `DatosAnalisisExtraccionDTO` (`camelCase`) |
 | 2. Requerimientos | `POST /api/a1/estimaciones` | Salida de Paso 1 (`DatosAnalisisResponseDTO`) | Arreglo `RequerimientoResponseDTO[]`. El encabezado `Location` identifica la estimación. |
 | 2b. Consultar / Reanudar | `GET /api/a1/estimaciones/{id}`, `POST /api/a1/estimaciones/{id}/reanudar` | `?formato=estructurado` o `actual` | Arreglo de requerimientos o respuesta anterior |
-| 3. Factores F1/F2 | `POST /api/a2/factores`, `/factores/provisionales`, `/factores/comunes/provisionales` | `{ baseDesarrollo, analisis, requerimientos, contextoAdicional? }` | `{ factores, totales }` |
+| 3. Factores F1/F2 | `POST /api/a2/factores` (modo: evaluado, provisional o comunes_provisionales) | `{ baseDesarrollo, analisis, requerimientos, contextoAdicional? }` | `{ comunes, especificos }` o `{ comunes }` según el modo |
 | 4. Testing F4 | `POST /api/a2/testing` | `{ baseDesarrollo, analisis, requerimientos, factores?, gestion?, estaticos?, suiteRegresion? }` | `{ actividades, baseDesarrollo, totalHoras, puntaje, nivel, criterios, rangoHoras, avisos }` |
 | 5. Estáticos e ITO F5 | `POST /api/a2/estaticos-ito` | `{ baseDesarrollo?, analisis, requerimientos, trabajoPrevio?, factores? }` | `{ factores, totales, modeloUsado }` |
 | 6. Riesgos F6 | `POST /api/a2/riesgos` | `{ baseDesarrollo?, analisis, requerimientos, trabajoPrevio?, documentos?, estimarSinPlan?, esfuerzoPrevio? }` | `{ riesgos, evaluacionCatalogo, totales, avisos }` |

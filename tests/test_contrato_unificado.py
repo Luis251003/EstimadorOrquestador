@@ -147,16 +147,18 @@ class ContratoUnificadoApiTest(unittest.TestCase):
             "requerimientos": requerimientos,
         }
 
-        # 3a. /api/a2/factores/provisionales
-        rf_prov = self.cliente.post("/api/a2/factores/provisionales", json=payload_a2)
+        # 3a. /api/a2/factores?modo=provisional
+        rf_prov = self.cliente.post("/api/a2/factores?modo=provisional", json=payload_a2)
         self.assertEqual(rf_prov.status_code, 200, rf_prov.text)
-        self.assertEqual(set(rf_prov.json()), {"factores", "totales"})
+        self.assertEqual(list(rf_prov.json()), ["comunes", "especificos"])
+        self.assertEqual(len(rf_prov.json()["comunes"]), 6)
+        self.assertEqual(rf_prov.json()["especificos"], [])
 
-        # 3b. /api/a2/factores/comunes/provisionales (unificado con totales)
-        rf_com = self.cliente.post("/api/a2/factores/comunes/provisionales", json=payload_a2)
+        # 3b. /api/a2/factores?modo=comunes_provisionales
+        rf_com = self.cliente.post("/api/a2/factores?modo=comunes_provisionales", json=payload_a2)
         self.assertEqual(rf_com.status_code, 200, rf_com.text)
-        self.assertEqual(set(rf_com.json()), {"factores", "totales"})
-        self.assertIn("comunes", rf_com.json()["totales"])
+        self.assertEqual(set(rf_com.json()), {"comunes"})
+        self.assertEqual(rf_com.json()["comunes"], rf_prov.json()["comunes"])
 
         # 3c. /api/a2/testing (acepta el mismo payload sin listas dummy obligatorias)
         eval_testing = {
@@ -168,10 +170,16 @@ class ContratoUnificadoApiTest(unittest.TestCase):
         }
         with patch("app.Agents.agente_testing.obtener_cliente_ollama"), patch(
             "app.Agents.agente_testing.solicitar_json", return_value=json.dumps(eval_testing),
-        ):
-            rt = self.cliente.post("/api/a2/testing", json=payload_a2)
+        ) as solicitar_testing:
+            rt = self.cliente.post("/api/a2/testing", json={**payload_a2, "factores": rf_prov.json()})
         self.assertEqual(rt.status_code, 200, rt.text)
         self.assertIn("totalHoras", rt.json())
+        contexto_testing = json.loads(solicitar_testing.call_args.args[1]["messages"][1]["content"])
+        primer_comun = rf_prov.json()["comunes"][0]
+        self.assertAlmostEqual(
+            contexto_testing["F1_F2"][0]["horasCalidad"],
+            payload_a2["baseDesarrollo"] * primer_comun["porcentaje"] * primer_comun["reparto"]["calidad"] / 10000,
+        )
 
         # 3d. /api/a2/estaticos-ito (acepta el mismo payload + catálogo por defecto + salida camelCase)
         def responder_f5(_cliente, solicitud, *_args, **_kwargs):

@@ -109,7 +109,7 @@ La base se mantiene en 190,48 h. En **Baja**, se actualiza una tabla de tasas, s
 
 ## Implementación y revisión
 
-`POST /api/a2/factores` recibe `baseDesarrollo`, `analisis`, `requerimientos` y, opcionalmente, `contextoAdicional` para registrar evidencia de equipo, historial o desglose. El agente propone niveles y repartos, cita una fuente y justifica el trabajo incremental. Python valida el catálogo, la cita, el reparto y los topes, calcula las horas por equipo y devuelve totales parciales por grupo con el número de pendientes. La pantalla guarda los factores en el borrador. Una evaluación pendiente aparece sin porcentaje y permite que el estimador incorpore una decisión manual.
+`POST /api/a2/factores` recibe `baseDesarrollo`, `analisis`, `requerimientos` y, opcionalmente, `contextoAdicional` para registrar evidencia de equipo, historial o desglose. El agente propone niveles y repartos, cita una fuente y justifica el trabajo incremental. Python verifica el catálogo, la cita y los topes. La API devuelve las listas `comunes` y `especificos` con `nombre`, `porcentaje`, `reparto` y `justificacion`. Los específicos pendientes quedan fuera de la respuesta. Consulta los modos y los DTO en la [guía de integración](INTEGRACION_FRONTEND.md#factores-comunes-y-específicos-f1f2).
 
 Los coeficientes actuales se revisan con horas reales de proyectos comparables. Agrupar por tecnología, tipo de trabajo y criticidad, comparar estimación con horas efectivamente imputadas por equipo y ajustar solo cuando exista una muestra suficiente. Registrar también las exclusiones y avisos de tope para detectar factores que necesiten separar su alcance.
 

@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.Agents.agente_factores import EntradaFactores, Evaluaciones, _contexto, calcular_factores
 from app.api_factores import router
+from app.Schemas.esquema_factores import RepartoDTO
+from pydantic import ValidationError
 
 
 ENTRADA = {
@@ -62,14 +64,21 @@ class AgenteFactoresTest(unittest.TestCase):
         entrada = {**ENTRADA, "analisis": {**ENTRADA["analisis"],
                   "requisitosNoFuncionales": "Ejecutar pruebas de carga y comprobar latencia."}}
         with TestClient(app) as client, patch("app.Agents.agente_factores.obtener_cliente_ollama") as ollama:
-            respuesta = client.post("/api/a2/factores/comunes/provisionales", json=entrada)
+            respuesta = client.post("/api/a2/factores?modo=comunes_provisionales", json=entrada)
         ollama.assert_not_called()
         self.assertEqual(respuesta.status_code, 200)
-        filas = respuesta.json()["factores"]
-        self.assertEqual([fila["porcentajeBase"] for fila in filas], [2, 1, 0, 1, 3, 1])
-        self.assertEqual(filas[2]["estado"], "no_aplica")
-        self.assertAlmostEqual(filas[4]["horas"], 190.48 * .03)
-        self.assertIn("Propuesta provisional", filas[4]["aviso"])
+        self.assertEqual(set(respuesta.json()), {"comunes"})
+        filas = respuesta.json()["comunes"]
+        self.assertEqual([fila["porcentaje"] for fila in filas], [2, 1, 0, 1, 3, 1])
+        self.assertEqual(set(filas[4]), {"nombre", "porcentaje", "reparto", "justificacion"})
+        self.assertEqual(filas[4]["reparto"], {"desarrollo": 25, "calidad": 75})
+        self.assertIn("Propuesta provisional", filas[4]["justificacion"])
+
+    def test_reparto_valida_limites_y_suma(self):
+        RepartoDTO(desarrollo=33.33, calidad=66.67)
+        for desarrollo, calidad in ((45, 45), (-1, 101)):
+            with self.subTest(desarrollo=desarrollo, calidad=calidad), self.assertRaises(ValidationError):
+                RepartoDTO(desarrollo=desarrollo, calidad=calidad)
 
     def test_ruta_descarta_filas_invalidas_sin_perder_los_demas_factores(self):
         app = FastAPI()
@@ -83,17 +92,26 @@ class AgenteFactoresTest(unittest.TestCase):
         with TestClient(app) as client, patch("app.Agents.agente_factores.obtener_cliente_ollama"), patch(
             "app.Agents.agente_factores.solicitar_json", side_effect=solicitar_grupo,
         ):
-            self.assertEqual(client.post("/api/a2/factores", json=ENTRADA).status_code, 200)
+            res = client.post("/api/a2/factores", json=ENTRADA)
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(list(res.json()), ["comunes", "especificos"])
+            self.assertEqual(res.json()["especificos"], [{
+                "nombre": "Migración",
+                "porcentaje": 8,
+                "reparto": {"desarrollo": 60, "calidad": 40},
+                "justificacion": "Desarrollo transforma las fuentes y Calidad concilia sus saldos. Evidencia: «Migración de tres fuentes».",
+            }])
+            self.assertIn("5 %", res.json()["comunes"][0]["justificacion"])
             respuesta["especificos"][0]["nivel"] = 6
             res = client.post("/api/a2/factores", json=ENTRADA)
             self.assertEqual(res.status_code, 200)
-            self.assertEqual(res.json()["totales"]["especificos"]["pendientes"], 20)
+            self.assertEqual(res.json()["especificos"], [])
             respuesta = propuesta()
             respuesta["comunes"].append(respuesta["comunes"][0])
             res = client.post("/api/a2/factores", json=ENTRADA)
             self.assertEqual(res.status_code, 200)
-            filas = res.json()["factores"]
-            self.assertEqual(len(filas), 26)
-            self.assertIn("Propuesta provisional", filas[0]["aviso"])
-            self.assertEqual(filas[14]["porcentajeBase"], 8)
+            filas = res.json()["comunes"]
+            self.assertEqual(len(filas), 6)
+            self.assertIn("Propuesta provisional", filas[0]["justificacion"])
+            self.assertEqual(res.json()["especificos"][0]["porcentaje"], 8)
             self.assertEqual(client.post("/api/a2/factores", json={**ENTRADA, "baseDesarrollo": -1}).status_code, 422)

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StringConstraint
 
 from app.Config.configuracion import obtener_modelo_estimacion, obtener_timeout_segundos, opciones_inferencia
 from app.Prompts.prompt_testing import PROMPT_TESTING
+from app.Schemas.esquema_factores import ComunesResponseDTO, EspecificoResponseDTO, FactoresResponseDTO
 from app.Services.cliente_ollama import MODELO_KEEP_ALIVE, obtener_cliente_ollama, solicitar_json
 
 
@@ -52,7 +53,7 @@ class EntradaTesting(Estricto):
     baseDesarrollo: Horas
     analisis: dict
     requerimientos: list[dict] = Field(min_length=1)
-    factores: list[dict] = Field(default_factory=list)
+    factores: list[dict] | FactoresResponseDTO | ComunesResponseDTO | EspecificoResponseDTO = Field(default_factory=list)
     gestion: list[dict] = Field(default_factory=list)
     estaticos: list[dict] = Field(default_factory=list)
     suiteRegresion: SuiteRegresion | None = None
@@ -170,11 +171,25 @@ def _contexto(entrada: EntradaTesting) -> str:
     def resumen_filas(filas, campos, maximo):
         return [compacto(seleccionar(fila, campos), 100) for fila in filas[:maximo]]
 
+    factores = entrada.factores
+    if not isinstance(factores, list):
+        factores = [
+            {
+                "grupo": grupo,
+                "nombre": factor.nombre,
+                "porcentajeBase": factor.porcentaje,
+                "horasCalidad": entrada.baseDesarrollo * (factor.porcentaje / 100) * (factor.reparto.calidad / 100),
+                "comentario": factor.justificacion,
+            }
+            for grupo in ("comunes", "especificos")
+            for factor in getattr(factores, grupo, ())
+        ]
+
     contexto = {"baseDesarrollo": entrada.baseDesarrollo, "analisis": compacto(analisis),
                 "cantidadRequerimientos": len(filas), "requerimientos": [],
                 "complejidades": {campo: Counter(str(fila.get(campo)) for fila in filas)
                                   for campo in ("complejidadCodigo", "complejidadRequerimiento")},
-                "F1_F2": resumen_filas(entrada.factores, ("grupo", "nombre", "porcentajeBase", "horasCalidad", "comentario"), 10),
+                "F1_F2": resumen_filas(factores, ("grupo", "nombre", "porcentajeBase", "horasCalidad", "comentario"), 10),
                 "F3": resumen_filas(entrada.gestion, ("perfil", "etapa", "dias", "porcentaje"), 4),
                 "F5": resumen_filas(entrada.estaticos, ("nombre", "horasCalidad", "comentario"), 6),
                 "suiteRegresion": entrada.suiteRegresion.model_dump() if entrada.suiteRegresion else None}
