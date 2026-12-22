@@ -1,6 +1,25 @@
 # Metodología de estimación F1 y F2
 
-F1 y F2 aplican sobre la misma base de horas de Desarrollo obtenida de Requerimientos. F1 cubre actividades comunes que generan esfuerzo adicional. F2 cubre trabajo incremental atribuible a condiciones del proyecto. La columna D de los seis factores F1 usa la escala interna 0 %, 1 %, 2 %, 3 %, 4 % y 5 %, con tope individual de 5 %. El reparto de las horas entre Desarrollo y Calidad se decide aparte.
+F1 y F2 aplican sobre la misma base de horas de Desarrollo obtenida de Requerimientos. F1 cubre actividades comunes que generan esfuerzo adicional. F2 cubre trabajo incremental atribuible a condiciones del proyecto.
+
+## Catálogo F1 de cuatro niveles
+
+`GET /api/a2/factores-comunes/catalogo` publica los criterios de la propuesta de negocio. El agente devuelve la evaluación cualitativa. Si el consumidor adjunta esa evaluación en `evaluacionComunes` al calcular F1/F2, Python aplica esta matriz:
+
+| ID | Factor | Ninguno | Bajo | Medio | Alto | Desarrollo / Calidad |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| FAC01 | Documentación | 0 % | 3 % | 6 % | 10 % | 90 / 10 |
+| FAC02 | Quality Control | 0 % | 5 % | 8 % | 12 % | 100 / 0 |
+| FAC03 | Entrenamiento de usuario | 0 % | 3 % | 5 % | 8 % | 100 / 0 |
+| FAC04 | Developer Quality Assurance | 0 % | 5 % | 7 % | 10 % | 100 / 0 |
+| FAC05 | Pruebas de rendimiento | 0 % | 3 % | 5 % | 8 % | 100 / 0 |
+| FAC06 | Pruebas de seguridad (SSA) | 0 % | 3 % | 5 % | 8 % | 100 / 0 |
+
+El 56 % es la suma de los seis niveles altos. La aprobación de un tope acumulado está pendiente.
+
+## Escala histórica de F1
+
+Las solicitudes F1/F2 sin `evaluacionComunes` conservan la escala interna 0 %, 1 %, 2 %, 3 %, 4 % y 5 %, con tope individual de 5 %. Las secciones y los escenarios F1 siguientes describen esa escala. El reparto se decide según la evidencia disponible.
 
 ## Evidencia y nivel de aplicación
 

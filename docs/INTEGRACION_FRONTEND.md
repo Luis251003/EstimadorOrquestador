@@ -234,6 +234,40 @@ alcance o ya cubiertos se devuelven con porcentaje 0. En modo provisional,
 `especificos` es una lista vacía. Testing acepta este objeto agrupado en el
 campo `factores`.
 
+## Evaluación cualitativa de factores comunes (F1)
+
+`POST /api/a2/factores-comunes` recibe `{ proyecto, requerimientos, catalogo }`.
+Consulta `FactorComunRequestDTO` y `FactorEvaluadoResponse` en `/openapi.json`.
+Cada entrada del catálogo incluye `id`, `nombre`, `descripcion` y `criterios`
+con los textos de `ninguno`, `bajo`, `medio` y `alto`. La respuesta es
+`{ factores: [{ factorId, justificacion, nivel }] }` en el orden del catálogo.
+La evaluación usa el catálogo enviado y devuelve un nivel cualitativo por factor.
+
+Para usar datos de A1, proyecta los campos de proyecto y requerimiento
+indicados en OpenAPI. En la respuesta estructurada, convierte `promedio` a
+`medio` en las dos complejidades y convierte la usabilidad `1`, `2` y `3`
+a `baja`, `media` y `alta`, respectivamente. Para datos de la estimación
+detallada, los valores `Simple`, `Promedio` y `Completo` se convierten a
+`simple`, `medio` y `complejo`. Completa los valores nulos antes de llamar
+al agente. Para usar la propuesta de cuatro niveles del estimador, llama
+`GET /api/a2/factores-comunes/catalogo` y copia su respuesta completa en
+`catalogo`. Devuelve los seis factores `FAC01` a `FAC06` con sus criterios.
+
+Para aplicar sus tasas, envía la respuesta completa de la evaluación en
+`evaluacionComunes` de `POST /api/a2/factores?modo=evaluado`, además de
+`baseDesarrollo`, `analisis` y `requerimientos`. Se requieren los seis IDs
+del catálogo del estimador. La API calcula F1 con la propuesta y evalúa F2
+con su lógica habitual. Pega la respuesta agrupada en el campo `factores`
+de `POST /api/a2/testing`. Si omites `evaluacionComunes`, el cálculo F1
+utiliza la escala histórica. Con `modo=provisional` puedes comprobar la
+conversión de `evaluacionComunes` sin invocar Ollama para F2.
+
+La API responde `422` por una entrada inválida y `502` si Ollama produce
+una propuesta inválida o incompleta. El agente puede dividir el catálogo
+en lotes y conserva el proyecto y los requerimientos en cada lote. Con
+`413`, el proyecto y un factor superan el presupuesto de contexto estimado.
+Reduce el texto o ajusta `OLLAMA_NUM_CTX` según la capacidad del modelo.
+
 ## Factores de riesgos F6
 
 `POST /api/a2/riesgos` recibe `analisis`, `requerimientos`, `trabajoPrevio` y `esfuerzoPrevio`.
@@ -268,6 +302,7 @@ Todos los endpoints principales aceptan y devuelven claves en `camelCase` y erro
 | 2. Requerimientos | `POST /api/a1/estimaciones` | Salida de Paso 1 (`DatosAnalisisResponseDTO`) | Arreglo `RequerimientoResponseDTO[]`. El encabezado `Location` identifica la estimación. |
 | 2b. Consultar / Reanudar | `GET /api/a1/estimaciones/{id}`, `POST /api/a1/estimaciones/{id}/reanudar` | `?formato=estructurado` o `actual` | Arreglo de requerimientos o respuesta anterior |
 | 3. Factores F1/F2 | `POST /api/a2/factores` (modo: evaluado, provisional o comunes_provisionales) | `{ baseDesarrollo, analisis, requerimientos, contextoAdicional? }` | `{ comunes, especificos }` o `{ comunes }` según el modo |
+| 3a. Evaluación cualitativa F1 | `POST /api/a2/factores-comunes` | `FactorComunRequestDTO` | `FactorEvaluadoResponse` |
 | 4. Testing F4 | `POST /api/a2/testing` | `{ baseDesarrollo, analisis, requerimientos, factores?, gestion?, estaticos?, suiteRegresion? }` | `{ actividades, baseDesarrollo, totalHoras, puntaje, nivel, criterios, rangoHoras, avisos }` |
 | 5. Estáticos e ITO F5 | `POST /api/a2/estaticos-ito` | `{ baseDesarrollo?, analisis, requerimientos, trabajoPrevio?, factores? }` | `{ factores, totales, modeloUsado }` |
 | 6. Riesgos F6 | `POST /api/a2/riesgos` | `{ baseDesarrollo?, analisis, requerimientos, trabajoPrevio?, documentos?, estimarSinPlan?, esfuerzoPrevio? }` | `{ riesgos, evaluacionCatalogo, totales, avisos }` |

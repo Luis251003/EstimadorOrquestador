@@ -4,10 +4,12 @@ import unicodedata
 from collections import Counter
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints, field_validator
 
+from app.Config.catalogo_factores_comunes import REGLAS_F1
 from app.Config.configuracion import obtener_modelo_estimacion, obtener_timeout_segundos, opciones_inferencia
 from app.Config.reglas_factores import COMUNES, CONCEPTOS_EXCLUSION, ESPECIFICOS, INDICADORES_PROVISIONALES_F1, MAXIMO_F1, NIVELES
+from app.Schemas.esquema_factores_comunes import FactorEvaluadoResponse, NivelFactor, validar_ids_respuesta
 from app.Services.cliente_ollama import LimiteRespuestaOllama, MODELO_KEEP_ALIVE, obtener_cliente_ollama, solicitar_json
 
 
@@ -16,6 +18,16 @@ class EntradaFactores(BaseModel):
     analisis: dict
     requerimientos: list[dict] = Field(min_length=1)
     contextoAdicional: dict[str, str] = Field(default_factory=dict)
+    evaluacionComunes: FactorEvaluadoResponse | None = Field(
+        default=None, description="Evaluación de los seis factores FAC01–FAC06 del catálogo de cuatro niveles.",
+    )
+
+    @field_validator("evaluacionComunes")
+    @classmethod
+    def validar_catalogo_comunes(cls, evaluacion: FactorEvaluadoResponse | None):
+        if evaluacion is not None:
+            validar_ids_respuesta(set(REGLAS_F1), evaluacion)
+        return evaluacion
 
 
 class Evaluacion(BaseModel):
@@ -259,9 +271,31 @@ def _factor(grupo, indice, clave, nombre, criterio, tasas, evaluacion, contexto,
 
 
 def _calcular_comunes(entrada, evaluaciones, evidencia):
+    if entrada.evaluacionComunes is not None:
+        return _aplicar_reglas_f1(entrada.baseDesarrollo, entrada.evaluacionComunes)
     comunes = _indizar(evaluaciones, COMUNES, 6)
     return [_factor("comunes", indice, clave, nombre, criterio, None, comunes.get(clave), evidencia, entrada)
             for indice, (clave, nombre, criterio) in enumerate(COMUNES, 1)]
+
+
+def _aplicar_reglas_f1(base: float, evaluacion: FactorEvaluadoResponse) -> list[Factor]:
+    evaluados = {fila.factorId: fila for fila in evaluacion.factores}
+    factores = []
+    for identificador, regla in REGLAS_F1.items():
+        fila = evaluados[identificador]
+        porcentaje = regla.porcentajes[fila.nivel]
+        horas = base * porcentaje / 100
+        horas_desarrollo = horas * regla.desarrollo / 100
+        factores.append(Factor(
+            id=identificador, grupo="comunes", nombre=regla.factor.nombre,
+            descripcion=regla.factor.descripcion, comentario=fila.justificacion,
+            porcentajeBase=porcentaje, porcentajeDesarrollo=regla.desarrollo,
+            porcentajeCalidad=regla.calidad, estado="no_aplica" if fila.nivel == NivelFactor.NINGUNO else "aplica",
+            nivelImpacto=fila.nivel.value, evidencia=None, informacionFaltante=None,
+            confianza="media", requiereRevision=False, horas=horas,
+            horasDesarrollo=horas_desarrollo, horasCalidad=horas - horas_desarrollo,
+        ))
+    return factores
 
 
 def calcular_factores(
@@ -307,6 +341,6 @@ def generar(entrada: EntradaFactores) -> RespuestaFactores:
         evaluaciones = EvaluacionesGrupo.model_validate_json(contenido).evaluaciones
         return list(_indizar(evaluaciones, catalogo, maximo).values())
 
-    comunes = consultar(PROMPT_COMUNES, COMUNES, 6, 730)
+    comunes = [] if entrada.evaluacionComunes is not None else consultar(PROMPT_COMUNES, COMUNES, 6, 730)
     especificos = consultar(PROMPT_ESPECIFICOS, ESPECIFICOS, 5, 1250)
     return calcular_factores(entrada, Evaluaciones(comunes=comunes, especificos=especificos), contexto)

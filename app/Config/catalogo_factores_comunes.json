@@ -1,0 +1,128 @@
+[
+  {
+    "factor": {
+      "id": "FAC01",
+      "nombre": "Documentación",
+      "descripcion": "Elaboración y actualización de artefactos técnicos, funcionales y manuales del proyecto.",
+      "criterios": {
+        "ninguno": "El proyecto ya cuenta con documentación cubierta por la entidad o queda explícitamente fuera de alcance (0 entregables documentales).",
+        "bajo": "Se requiere únicamente documentación básica del desarrollo para el equipo técnico (1 a 2 artefactos locales: README, notas de pase o comentarios de código).",
+        "medio": "Abarca 2 a 4 módulos o requiere entre 3 y 5 entregables formales solicitados por el cliente (especificación técnica, contratos API/OpenAPI, diccionario de datos o guía operativa).",
+        "alto": "Cubre todo el sistema (5 o más módulos) o exige documentación integral multicanal con trazabilidad formal, manuales de usuario/operación y expediente de auditoría o regulatorio (p. ej. SBS)."
+      }
+    },
+    "porcentajes": {
+      "ninguno": 0,
+      "bajo": 3,
+      "medio": 6,
+      "alto": 10
+    },
+    "desarrollo": 90,
+    "calidad": 10
+  },
+  {
+    "factor": {
+      "id": "FAC02",
+      "nombre": "Quality Control",
+      "descripcion": "Inspecciones, checklists y verificaciones de calidad sobre los entregables antes de certificación.",
+      "criterios": {
+        "ninguno": "El control de calidad ya está cubierto por otra área de la entidad o queda explícitamente excluido del alcance.",
+        "bajo": "Revisión básica interna sobre 1 módulo o flujo principal mediante checklist de entregables y verificación puntual antes del pase.",
+        "medio": "Control de calidad formal sobre 2 a 4 módulos o flujos con reglas de negocio, validando trazabilidad de entregables y al menos 1 ciclo formal de revisión cruzada.",
+        "alto": "Cubre todo el sistema (5 o más módulos) o procesos críticos/regulatorios con múltiples puertas de control, validaciones cruzadas de conciliación y evidencias formales de auditoría."
+      }
+    },
+    "porcentajes": {
+      "ninguno": 0,
+      "bajo": 5,
+      "medio": 8,
+      "alto": 12
+    },
+    "desarrollo": 100,
+    "calidad": 0
+  },
+  {
+    "factor": {
+      "id": "FAC03",
+      "nombre": "Entrenamiento de usuario",
+      "descripcion": "Sesiones de capacitación, demos guiadas y material de formación para usuarios finales u operadores.",
+      "criterios": {
+        "ninguno": "No aplica al proyecto, los flujos y roles de usuario permanecen intactos o la entidad asume la capacitación (valor por defecto si no se solicitan sesiones ni manuales de formación).",
+        "bajo": "Capacitación puntual para 1 perfil de usuario o equipo interno (1 sesión demo de 1 a 2 horas y guía rápida de uso).",
+        "medio": "Entrenamiento estructurado para 2 a 3 perfiles o áreas usuarias (2 a 3 talleres prácticos con escenarios de negocio y manual de usuario).",
+        "alto": "Despliegue formativo completo para 4 o más perfiles, múltiples agencias/sedes o usuarios masivos (4 o más sesiones, entornos de práctica y material audiovisual/guías formales)."
+      }
+    },
+    "porcentajes": {
+      "ninguno": 0,
+      "bajo": 3,
+      "medio": 5,
+      "alto": 8
+    },
+    "desarrollo": 100,
+    "calidad": 0
+  },
+  {
+    "factor": {
+      "id": "FAC04",
+      "nombre": "Developer Quality Assurance",
+      "descripcion": "Aseguramiento técnico en construcción: revisiones de código, pruebas unitarias, estáticas y de contrato.",
+      "criterios": {
+        "ninguno": "El aseguramiento técnico ya está incluido dentro de las horas base o no se requieren controles adicionales de código ni pruebas unitarias.",
+        "bajo": "Revisión de código entre pares y pruebas unitarias básicas sobre 1 módulo o hasta 5 requerimientos funcionales sin integraciones complejas.",
+        "medio": "Pruebas unitarias y de integración técnica sobre 2 a 4 módulos (o 6 a 12 requerimientos), incluyendo análisis estático (p. ej. SonarQube) y validación de contratos API.",
+        "alto": "Aseguramiento técnico integral en todo el sistema (5 o más módulos o >12 requerimientos), cobertura automatizada exigida por umbral, pruebas de contrato/tolerancia a fallos y múltiples plataformas."
+      }
+    },
+    "porcentajes": {
+      "ninguno": 0,
+      "bajo": 5,
+      "medio": 7,
+      "alto": 10
+    },
+    "desarrollo": 100,
+    "calidad": 0
+  },
+  {
+    "factor": {
+      "id": "FAC05",
+      "nombre": "Pruebas de rendimiento",
+      "descripcion": "Evaluación de tiempos de respuesta, concurrencia, carga, estrés y estabilidad bajo volumen.",
+      "criterios": {
+        "ninguno": "Fuera de alcance, sin requisitos no funcionales de latencia/concurrencia/volumen o el rendimiento ya lo valida un área externa.",
+        "bajo": "Verificación puntual de tiempos de respuesta en 1 flujo o servicio crítico (1 corrida de prueba con carga nominal básica).",
+        "medio": "Pruebas de carga y concurrencia sobre 2 a 4 flujos o servicios con SLA explícito (p. ej. latencia p95/p99 o TPS definidos) en 1 a 2 ciclos con ajuste básico.",
+        "alto": "Pruebas integrales de carga, estrés, picos y resistencia sobre todo el sistema o procesos batch críticos (3 o más ciclos, múltiples ambientes, monitoreo de recursos y afinamiento)."
+      }
+    },
+    "porcentajes": {
+      "ninguno": 0,
+      "bajo": 3,
+      "medio": 5,
+      "alto": 8
+    },
+    "desarrollo": 100,
+    "calidad": 0
+  },
+  {
+    "factor": {
+      "id": "FAC06",
+      "nombre": "Pruebas de seguridad (SSA)",
+      "descripcion": "Validación de controles de seguridad, cifrado, accesos, vulnerabilidades y cumplimiento normativo.",
+      "criterios": {
+        "ninguno": "Fuera de alcance, sin exposición nueva ni tratamiento de datos sensibles, o la evaluación de seguridad la cubre íntegramente el área de Ciberseguridad del cliente.",
+        "bajo": "Verificación puntual de 1 a 2 controles básicos (autenticación, roles o cifrado en tránsito) y escaneo estático inicial en un componente interno.",
+        "medio": "Validación de múltiples controles de seguridad (autenticación/autorización, cifrado en tránsito y reposo, sanitización de entradas) sobre 2 a 4 módulos con manejo de datos personales o financieros y 1 ciclo de remediación.",
+        "alto": "Evaluación integral SSA en todo el sistema (servicios expuestos externamente, secreto bancario o exigencia regulatoria SBS/PCI) con pruebas SAST/DAST/pentest, 2 o más ciclos de remediación y evidencias formales de cierre."
+      }
+    },
+    "porcentajes": {
+      "ninguno": 0,
+      "bajo": 3,
+      "medio": 5,
+      "alto": 8
+    },
+    "desarrollo": 100,
+    "calidad": 0
+  }
+]
