@@ -20,15 +20,8 @@ class NivelFactor(str, Enum):
 
 class Complejidad(str, Enum):
     SIMPLE = "simple"
-    MEDIO = "medio"
+    PROMEDIO = "promedio"
     COMPLEJO = "complejo"
-
-
-class Usabilidad(str, Enum):
-    BAJA = "baja"
-    MEDIA = "media"
-    ALTA = "alta"
-
 
 class ModeloEstricto(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -68,7 +61,7 @@ class RequerimientoAgenteDTO(ModeloEstricto):
     descripcion: TextoLargo
     complejidadCodigo: Complejidad
     complejidadRequerimiento: Complejidad
-    usabilidad: Usabilidad
+    usabilidad: int
     lenguaje: TextoCorto
     plataforma: TextoCorto
 

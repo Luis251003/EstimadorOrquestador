@@ -36,7 +36,7 @@ def obtener_timeout_segundos() -> int:
 
 def obtener_contexto_tokens() -> int:
     try:
-        valor = int(os.getenv('OLLAMA_NUM_CTX', '8192'))
+        valor = int(os.getenv('OLLAMA_NUM_CTX', '16384'))
     except ValueError as error:
         raise ValueError('OLLAMA_NUM_CTX debe ser entero entre 4096 y 131072') from error
     if not 4096 <= valor <= 131072:
